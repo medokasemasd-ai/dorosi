@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:dorosi/ui/assistant.dart';
 import 'package:dorosi/data.dart';
 import 'package:dorosi/demo.dart';
 import 'package:dorosi/format.dart';
@@ -524,5 +525,19 @@ void main() {
       jsonDecode(jsonEncode((d..familyPrices['محمود'] = 200).toJson())) as Map<String, dynamic>,
     );
     expect(reloaded.familyPrices, {'محمود': 200.0});
+  });
+
+  test('the assistant finds the right answer for plain questions', () {
+    String top(String q) => findAnswers(q).first.question;
+    expect(top('ازاي اسجل ان الطالب دفع'), 'أسجّل إن طالب دفع؟');
+    expect(top('عايز أضيف طالب جديد'), 'أضيف طالب جديد إزاي؟');
+    expect(top('الطالب غاب النهارده'), 'أسجّل غياب أو حضور؟');
+    expect(top('عاوز أغير ميعاد الحصة'), 'أغيّر معاد حصة ثابتة أو سعرها أو طلابها؟');
+    expect(top('هسافر أسبوعين'), 'أوقّف الحصص في الإجازة؟');
+    expect(top('ابعت لأبوه رسالة واتساب'), 'أفكّر ولي الأمر بالفلوس على واتساب؟');
+    expect(top('الاخوات يدفعوا مع بعض'), 'الإخوات يدفعوا مع بعض بسعر واحد؟');
+    expect(top('موبايلي الجديد'), 'أعمل نسخة احتياطية أو أنقل لموبايل جديد؟');
+    expect(top('مين لسه عليه فلوس'), 'أعرف مين عليه فلوس؟');
+    expect(findAnswers('بطاطس'), isEmpty);
   });
 }

@@ -290,4 +290,17 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('تسجيل دفع: عيلة محمود'), findsOneWidget);
   });
+
+  testWidgets('the assistant answers a question and takes you there', (t) async {
+    await _open(t);
+    await t.tap(find.byTooltip('اسأل'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), 'ازاي اسجل ان الطالب دفع');
+    await t.testTextInput.receiveAction(TextInputAction.search);
+    await t.pumpAndSettle();
+    expect(find.text('أسجّل إن طالب دفع؟'), findsOneWidget);
+    await t.tap(find.text('ودّيني هناك'));
+    await t.pumpAndSettle();
+    expect(find.text('الباقي على الطلاب كله'), findsOneWidget);
+  });
 }

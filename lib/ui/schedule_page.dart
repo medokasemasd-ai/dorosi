@@ -9,6 +9,7 @@ import '../store.dart';
 import 'common.dart';
 import 'day_page.dart';
 import 'group_form.dart';
+import 'assistant.dart';
 import 'breaks.dart';
 import 'groups_page.dart';
 import 'help.dart';
@@ -79,6 +80,11 @@ class _SchedulePageState extends State<SchedulePage> {
                       Text(fmtDate(now), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
                     ],
                   ),
+                ),
+                IconButton(
+                  tooltip: 'اسأل',
+                  icon: const Icon(Icons.chat_bubble_outline),
+                  onPressed: () => openAssistant(context),
                 ),
                 const HelpButton(0),
                 IconButton(

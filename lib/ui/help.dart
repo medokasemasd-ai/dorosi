@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'assistant.dart';
 import 'theme.dart';
 
 /// What each tab is for, in the order of the tabs.
@@ -13,6 +14,7 @@ const tabHelp = [
       'من علامة ⋮ على الحصة تقدر تلغيها أو تنقلها أو تضيف حصة تعويض أو تقفل تذكيرها.',
       'الأيام اللي فوق بتوريك حصص أي يوم في الأسبوع ده، و"الأسبوع كله" بيوريك الأسبوع مرة واحدة.',
       '"المواعيد الثابتة" تحت بتفتح كل الحصص: تضيف حصة، أو تغيّر معادها أو سعرها أو طلابها.',
+      'علامة 💬 فوق تسأل فيها عن أي حاجة مش عارف تعملها منين.',
       'علامة ⚙️ فوق فيها الإعدادات.',
     ],
   ),
@@ -80,7 +82,7 @@ Future<void> showHelp(BuildContext context, int index) {
     isScrollControlled: true,
     backgroundColor: AppColors.card,
     builder: (c) => SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -120,6 +122,14 @@ Future<void> showHelp(BuildContext context, int index) {
               ),
             const SizedBox(height: 6),
             FilledButton(onPressed: () => Navigator.pop(c), child: const Text('تمام')),
+            TextButton.icon(
+              onPressed: () {
+                Navigator.pop(c);
+                openAssistant(context);
+              },
+              icon: const Icon(Icons.chat_bubble_outline),
+              label: const Text('مش لاقي اللي عايزه؟ اسأل'),
+            ),
           ],
         ),
       ),

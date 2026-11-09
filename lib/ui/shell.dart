@@ -13,8 +13,26 @@ class Shell extends StatefulWidget {
   State<Shell> createState() => _ShellState();
 }
 
+/// The open tab, so other pages can switch it.
+final shellTab = ValueNotifier<int>(0);
+
 class _ShellState extends State<Shell> {
-  int _tab = 0;
+  int get _tab => shellTab.value;
+
+  @override
+  void initState() {
+    super.initState();
+    shellTab.value = 0;
+    shellTab.addListener(_changed);
+  }
+
+  @override
+  void dispose() {
+    shellTab.removeListener(_changed);
+    super.dispose();
+  }
+
+  void _changed() => setState(() {});
 
   @override
   Widget build(BuildContext context) {
@@ -55,7 +73,7 @@ class _ShellState extends State<Shell> {
             ),
           NavigationBar(
             selectedIndex: _tab,
-            onDestinationSelected: (i) => setState(() => _tab = i),
+            onDestinationSelected: (i) => shellTab.value = i,
             destinations: const [
               NavigationDestination(
                 icon: Icon(Icons.calendar_month_outlined),
