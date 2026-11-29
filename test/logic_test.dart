@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:dorosi/ui/assistant.dart';
+import 'package:dorosi/ui/lesson_checks.dart';
+import 'package:dorosi/ui/week_grid.dart';
 import 'package:dorosi/data.dart';
 import 'package:dorosi/demo.dart';
 import 'package:dorosi/format.dart';
@@ -536,8 +538,24 @@ void main() {
     expect(top('هسافر أسبوعين'), 'أوقّف الحصص في الإجازة؟');
     expect(top('ابعت لأبوه رسالة واتساب'), 'أفكّر ولي الأمر بالفلوس على واتساب؟');
     expect(top('الاخوات يدفعوا مع بعض'), 'الإخوات يدفعوا مع بعض بسعر واحد؟');
+    expect(top('فين المواعيد الفاضية'), 'أشوف الأسبوع كله والأوقات الفاضية؟');
     expect(top('موبايلي الجديد'), 'أعمل نسخة احتياطية أو أنقل لموبايل جديد؟');
     expect(top('مين لسه عليه فلوس'), 'أعرف مين عليه فلوس؟');
     expect(findAnswers('بطاطس'), isEmpty);
+  });
+
+  test('an extra lesson on a weekly time is caught, and free times are listed', () {
+    final slots = [WeeklySlot(weekday: DateTime.sunday, startMin: 18 * 60, durationMin: 60)];
+    final start = DateTime(2026, 11, 14);
+    expect(isWeeklyLesson(slots, start, DateTime(2026, 11, 15), 18 * 60), isTrue);
+    expect(isWeeklyLesson(slots, start, DateTime(2026, 11, 15), 20 * 60), isFalse);
+    expect(isWeeklyLesson(slots, start, DateTime(2026, 11, 8), 18 * 60), isFalse); // before the class started
+    final g = Group(id: 'g', name: 'g', slots: slots);
+    final ls = [Lesson(g, DateTime(2026, 11, 15), 16 * 60, 90), Lesson(g, DateTime(2026, 11, 15), 18 * 60, 60)];
+    expect(
+      freeTimes(ls, 14 * 60, 22 * 60),
+      '${fmtTime(14 * 60)} – ${fmtTime(16 * 60)}، ${fmtTime(19 * 60)} – ${fmtTime(22 * 60)}',
+    );
+    expect(freeTimes([], 14 * 60, 15 * 60), '${fmtTime(14 * 60)} – ${fmtTime(15 * 60)}');
   });
 }

@@ -5,14 +5,15 @@ import '../models.dart';
 import '../phone.dart';
 import '../store.dart';
 import 'common.dart';
+import 'lesson_checks.dart';
 import 'student_form.dart';
 import 'student_page.dart';
 import 'theme.dart';
 
-Future<void> openGroupForm(BuildContext context, {Group? group, int? weekday}) => Navigator.push(
+Future<void> openGroupForm(BuildContext context, {Group? group, int? weekday, int? startMin}) => Navigator.push(
   context,
   MaterialPageRoute(
-    builder: (_) => GroupForm(group: group, weekday: weekday),
+    builder: (_) => GroupForm(group: group, weekday: weekday, startMin: startMin),
   ),
 );
 
@@ -37,10 +38,11 @@ String scheduleSummary(Group g) {
 }
 
 class GroupForm extends StatefulWidget {
-  const GroupForm({super.key, this.group, this.weekday});
+  const GroupForm({super.key, this.group, this.weekday, this.startMin});
 
   final Group? group;
   final int? weekday;
+  final int? startMin;
 
   @override
   State<GroupForm> createState() => _GroupFormState();
@@ -60,7 +62,7 @@ class _GroupFormState extends State<GroupForm> {
   late DateTime _start = _orig?.createdAt ?? DateTime(DateTime.now().year, DateTime.now().month);
   late final List<WeeklySlot> _slots =
       _orig?.slots.map((e) => e.copy()).toList() ??
-      [WeeklySlot(weekday: widget.weekday ?? DateTime.saturday, startMin: 16 * 60, durationMin: 60)];
+      [WeeklySlot(weekday: widget.weekday ?? DateTime.saturday, startMin: widget.startMin ?? 16 * 60, durationMin: 60)];
   late final List<DatedSession> _sessions = _orig?.sessions.map((e) => e.copy()).toList() ?? [];
   late final Set<String> _students = {...?_orig?.studentIds};
 
@@ -454,7 +456,11 @@ class _GroupFormState extends State<GroupForm> {
       phone: joinPhone(splitPhone(phone.text).$1, splitPhone(phone.text).$2),
       family: family.text.trim(),
       stage: _stage.text.trim(),
-      joinedAt: dateOnly(_start),
+      // From the start of the month at the latest, like a student added from the students tab.
+      joinedAt: [
+        dateOnly(_start),
+        DateTime(DateTime.now().year, DateTime.now().month),
+      ].reduce((a, b) => a.isBefore(b) ? a : b),
     );
     // Saved now with no classes; the class membership is set when this form is saved.
     await store.saveStudent(s, {});
@@ -467,7 +473,19 @@ class _GroupFormState extends State<GroupForm> {
       toast(context, 'ضيف ميعاد واحد على الأقل');
       return;
     }
+    if (_kind != GroupKind.review) {
+      final same = [
+        for (final x in _sessions)
+          if (isWeeklyLesson(_slots, _start, x.date, x.startMin)) x,
+      ];
+      final keep = await keepTwice(context, same);
+      if (keep == null || !mounted) return;
+      if (!keep) setState(() => _sessions.removeWhere(same.contains));
+      if (_slots.isEmpty && _sessions.isEmpty) return;
+    }
     final store = StoreScope.read(context);
+    final oldStart = _orig == null ? null : dateOnly(_orig.createdAt);
+    final oldSessions = {for (final x in _orig?.sessions ?? <DatedSession>[]) '${dateKey(x.date)}|${x.startMin}'};
     final g = _orig ?? Group(id: store.newId(), name: '');
     g
       ..name = _name.text.trim()
@@ -483,6 +501,22 @@ class _GroupFormState extends State<GroupForm> {
       ..createdAt = dateOnly(_start);
     g.setPrice(parseArNum(_price.text)!);
     await store.saveGroup(g);
+    if (!mounted) return;
+    // Lessons this save adds in the past: new dated ones, and weekly ones from an earlier start.
+    final now = DateTime.now();
+    final start = dateOnly(_start);
+    final added = <DateTime>[
+      for (final x in g.sessions)
+        if (!oldSessions.contains('${dateKey(x.date)}|${x.startMin}') && !x.date.isAfter(now)) x.date,
+      if (g.slots.isNotEmpty && (oldStart == null || start.isBefore(oldStart)))
+        for (
+          var day = start;
+          !day.isAfter(now) && (oldStart == null || day.isBefore(oldStart));
+          day = DateTime(day.year, day.month, day.day + 1)
+        )
+          if (g.slots.any((x) => x.weekday == day.weekday)) day,
+    ];
+    await offerToCharge(context, g, added);
     if (mounted) Navigator.pop(context);
   }
 }
@@ -495,7 +529,7 @@ class _TimeButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return TextButton.icon(
+    return TextButton(
       onPressed: () async {
         final t = await showTimePicker(
           context: context,
@@ -503,8 +537,14 @@ class _TimeButton extends StatelessWidget {
         );
         if (t != null) onPicked(t.hour * 60 + t.minute);
       },
-      icon: const Icon(Icons.schedule, size: 18),
-      label: Text(fmtTime(minutes)),
+      // Shrinks instead of overflowing on a narrow phone.
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [const Icon(Icons.schedule, size: 18), const SizedBox(width: 6), Text(fmtTime(minutes))],
+        ),
+      ),
     );
   }
 }

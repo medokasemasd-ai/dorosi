@@ -2,6 +2,8 @@ import 'package:dorosi/data.dart';
 import 'package:dorosi/main.dart';
 import 'package:dorosi/models.dart';
 import 'package:dorosi/store.dart';
+import 'package:dorosi/ui/group_form.dart';
+import 'package:dorosi/ui/lesson_checks.dart';
 import 'package:dorosi/ui/settings_page.dart';
 import 'package:dorosi/ui/theme.dart';
 import 'package:flutter/material.dart';
@@ -185,6 +187,8 @@ void main() {
       await t.tap(find.byTooltip('شرح').hitTestable().first);
       await t.pumpAndSettle();
       expect(find.text('تبويب $tab'), findsOneWidget, reason: 'tab $i');
+      await t.ensureVisible(find.text('تمام'));
+      await t.pumpAndSettle();
       await t.tap(find.text('تمام'));
       await t.pumpAndSettle();
     }
@@ -214,10 +218,14 @@ void main() {
     expect(find.text('مجموعة'), findsWidgets);
     await t.tap(find.text('الأسبوع كله'));
     await t.pumpAndSettle();
-    await t.tap(find.byTooltip('عرض قائمة'));
+    await t.tap(find.text('قائمة'));
     await t.pumpAndSettle();
     expect(store.data.settings.scheduleView, 1);
     expect(find.text('النهارده'), findsOneWidget);
+    await t.tap(find.text('بالساعات'));
+    await t.pumpAndSettle();
+    expect(store.data.settings.scheduleView, 2);
+    expect(find.text('الأوقات الفاضية'), findsOneWidget);
   });
 
   testWidgets('student and parent numbers are saved with their country codes', (t) async {
@@ -302,5 +310,46 @@ void main() {
     await t.tap(find.text('ودّيني هناك'));
     await t.pumpAndSettle();
     expect(find.text('الباقي على الطلاب كله'), findsOneWidget);
+  });
+
+  testWidgets('an extra lesson on a weekly time asks before being counted twice', (t) async {
+    final store = await _open(t);
+    final tomorrow = DateTime.now().add(const Duration(days: 1));
+    final g = Group(
+      id: 'g',
+      name: 'أحمد',
+      slots: [WeeklySlot(weekday: tomorrow.weekday, startMin: 16 * 60, durationMin: 60)],
+      studentIds: ['s1'],
+      createdAt: DateTime(2026, 1, 1),
+    );
+    await store.saveGroup(g);
+    openGroupForm(t.element(find.byType(Scaffold).first), group: g);
+    await t.pumpAndSettle();
+    await t.scrollUntilVisible(
+      find.text('حصة'),
+      200,
+      scrollable: find.descendant(of: find.byType(GroupForm), matching: find.byType(Scrollable)).first,
+    );
+    await t.tap(find.text('حصة')); // tomorrow at 4 pm, the weekly time
+    await t.pumpAndSettle();
+    await t.tap(find.text('حفظ'));
+    await t.pumpAndSettle();
+    expect(find.text('الحصة دي موجودة أصلًا'), findsOneWidget);
+    await t.tap(find.text('امسحها'));
+    await t.pumpAndSettle();
+    expect(store.data.groups.single.sessions, isEmpty);
+  });
+
+  testWidgets('a lesson before the account starts is charged only if the teacher says so', (t) async {
+    final store = await _open(t);
+    final s = store.data.students.single..joinedAt = DateTime(2026, 11, 29);
+    final g = Group(id: 'g', name: 'أحمد', studentIds: ['s1']);
+    final ask = offerToCharge(t.element(find.byType(Scaffold).first), g, [DateTime(2026, 11, 15)]);
+    await t.pumpAndSettle();
+    expect(find.text('تحسب الحصة دي عليهم؟'), findsOneWidget);
+    await t.tap(find.text('أيوه، احسبها'));
+    await t.pumpAndSettle();
+    await ask;
+    expect(s.joinedAt, DateTime(2026, 11, 15));
   });
 }

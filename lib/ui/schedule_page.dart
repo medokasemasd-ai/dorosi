@@ -15,6 +15,7 @@ import 'groups_page.dart';
 import 'help.dart';
 import 'settings_page.dart';
 import 'theme.dart';
+import 'week_grid.dart';
 
 class SchedulePage extends StatefulWidget {
   const SchedulePage({super.key});
@@ -265,7 +266,7 @@ class _WeekPageState extends State<WeekPage> {
     final perDay = {for (final day in days) day: d.lessonsOn(day).where((l) => !l.cancelled).toList()};
     final totalLessons = perDay.values.fold<int>(0, (a, l) => a + l.length);
     final isThisWeek = _week == weekStart(now);
-    final listView = d.settings.scheduleView == 1;
+    final view = d.settings.scheduleView.clamp(0, 2);
 
     return Scaffold(
       appBar: AppBar(title: const Text('الأسبوع')),
@@ -291,12 +292,6 @@ class _WeekPageState extends State<WeekPage> {
               ),
               IconButton(
                 visualDensity: VisualDensity.compact,
-                tooltip: listView ? 'عرض مربعات' : 'عرض قائمة',
-                onPressed: () => store.updateSettings((x) => x.scheduleView = listView ? 0 : 1),
-                icon: Icon(listView ? Icons.grid_view_outlined : Icons.view_agenda_outlined),
-              ),
-              IconButton(
-                visualDensity: VisualDensity.compact,
                 tooltip: 'الأسبوع السابق',
                 onPressed: () => setState(() => _week = DateTime(_week.year, _week.month, _week.day - 7)),
                 icon: const Icon(Icons.chevron_left),
@@ -312,7 +307,20 @@ class _WeekPageState extends State<WeekPage> {
             ],
           ),
           const SizedBox(height: 10),
-          if (listView)
+          SegmentedButton<int>(
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment(value: 0, icon: Icon(Icons.grid_view_outlined), label: Text('مربعات')),
+              ButtonSegment(value: 1, icon: Icon(Icons.view_agenda_outlined), label: Text('قائمة')),
+              ButtonSegment(value: 2, icon: Icon(Icons.schedule), label: Text('بالساعات')),
+            ],
+            selected: {view},
+            onSelectionChanged: (v) => store.updateSettings((x) => x.scheduleView = v.first),
+          ),
+          const SizedBox(height: 12),
+          if (view == 2)
+            WeekGrid(days: days, perDay: perDay, now: now)
+          else if (view == 1)
             for (final day in days) _DayRow(day: day, lessons: perDay[day]!, data: d, now: now)
           else
             for (var i = 0; i < 7; i += 2)

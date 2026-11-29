@@ -5,6 +5,7 @@ import '../format.dart';
 import '../models.dart';
 import '../store.dart';
 import 'common.dart';
+import 'lesson_checks.dart';
 import 'group_form.dart';
 import 'student_page.dart';
 import 'theme.dart';
@@ -169,14 +170,23 @@ Future<void> lessonAction(BuildContext context, Lesson l, String v) async {
       await store.setCancelled(l, !l.cancelled);
     case 'move':
       final p = await pickDayAndTime(context, 'تنقل الحصة لإمتى؟', l.date, l.startMin);
-      if (p == null) return;
+      if (p == null || !context.mounted) return;
       await store.moveLesson(l, p.$1, p.$2);
-      if (context.mounted) toast(context, 'الحصة اتنقلت ليوم ${weekdayName(p.$1.weekday)} ${fmtShortDate(p.$1)}');
+      if (!context.mounted) return;
+      toast(context, 'الحصة اتنقلت ليوم ${weekdayName(p.$1.weekday)} ${fmtShortDate(p.$1)}');
+      await offerToCharge(context, l.group, [p.$1]);
     case 'extra':
       final p = await pickDayAndTime(context, 'الحصة الزيادة إمتى؟', l.date, l.startMin);
-      if (p == null) return;
-      await store.addExtraLesson(l.group, p.$1, p.$2, l.durationMin);
-      if (context.mounted) toast(context, 'اتضافت حصة يوم ${weekdayName(p.$1.weekday)} ${fmtShortDate(p.$1)}');
+      if (p == null || !context.mounted) return;
+      final g = l.group;
+      final same = isWeeklyLesson(g.slots, g.createdAt, p.$1, p.$2)
+          ? [DatedSession(date: p.$1, startMin: p.$2, durationMin: l.durationMin)]
+          : <DatedSession>[];
+      if (await keepTwice(context, same, drop: 'ما تضيفهاش') != true || !context.mounted) return;
+      await store.addExtraLesson(g, p.$1, p.$2, l.durationMin);
+      if (!context.mounted) return;
+      toast(context, 'اتضافت حصة يوم ${weekdayName(p.$1.weekday)} ${fmtShortDate(p.$1)}');
+      await offerToCharge(context, g, [p.$1]);
     case 'remove':
       if (await confirm(context, 'حذف الحصة الزيادة؟', 'الحصة دي بس هتتشال من الجدول.', ok: 'حذف', danger: true)) {
         await store.removeExtraLesson(l);
